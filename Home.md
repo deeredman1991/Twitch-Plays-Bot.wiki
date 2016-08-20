@@ -1,17 +1,8 @@
-![](http://i.imgur.com/7coHzcE.png)
-all in one twitch plays starter kit
-. a set of psd overlays with 4.3 and 16.9 support
 
-. full open source bot from start to end
 
-. have a bug well we have a full 24/7 suport
+. full open source bot 
 
-. Currently supported emulators include: VBA, epsxe, pcsx2, fightcade, pc games
-
-Twitch-Plays-Bot
-Thank you Sunshinekitty and friends! (RDJ, MZ, AP, and Oriax)
-
-This is a bot for Twitch Plays based on https://github.com/sunshinekitty/TwitchPlaysPokemon
+. Currently supported emulators include: VBA, epsxe, pcsx2, fightcade, pc
 
 Setup
 You will need the following to run this bot.
