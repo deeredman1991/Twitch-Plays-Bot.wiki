@@ -1,97 +1,236 @@
+# Twitch Plays Bot Plugin System
+
+This page documents how to create, install, configure, and debug plugins.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Installation](#installation)
+- [Plugin Formats](#plugin-formats)
+  - [Single-file Plugin (Quick Start)](#single-file-plugin-quick-start)
+  - [Manifest Plugin (Recommended)](#manifest-plugin-recommended)
+- [Plugin Lifecycle](#plugin-lifecycle)
+- [Events](#events)
+- [PluginAPI Reference](#pluginapi-reference)
+  - [Per-plugin Config](#per-plugin-config)
+- [Enable / Disable Plugins](#enable--disable-plugins)
+- [Error Handling & Debugging](#error-handling--debugging)
+- [Best Practices](#best-practices)
+
+## Overview
+
+Plugins are Python modules loaded by the app at startup. They allow you to add features or modify behavior without changing core code.
+
+Core implementation lives in:
+
+- `scripts/plugin_system.py`
+
+Plugins live in:
+
+- `plugins/`
+
+## Installation
+
+1. Copy your plugin into the `plugins/` folder (see formats below).
+2. Start the app.
+3. Open **Settings -> Plugins**.
+
+## Plugin Formats
+
+### Single-file Plugin (Quick Start)
+
+Create a file:
+
+```
+plugins/my_plugin.py
+```
+
+Your module should either:
+
+- Provide a `Plugin` class (recommended), or
+- Provide a `plugin` instance.
+
+Example:
+
+```python
+from scripts.plugin_system import PluginBase
 
 
-. full open source bot 
+class Plugin(PluginBase):
+    plugin_id = "yourname.my_plugin"
+    name = "My Plugin"
+    version = "1.0.0"
 
-. Currently supported emulators include: VBA, epsxe, pcsx2, fightcade, pc
+    def on_load(self, api):
+        api.subscribe("app_started", self.on_app_started)
 
-Setup
-You will need the following to run this bot.
+    def on_app_started(self, app=None, **payload):
+        print("[MyPlugin] Loaded")
+```
 
-Python 2.7 https://www.python.org/download/releases/2.7/
+### Manifest Plugin (Recommended)
 
-Pywin32 for Python 2.7 https://sourceforge.net/projects/pywin32/files/pywin32/Build%20220/
+Manifest plugins are folders. They are discoverable without importing Python first, and they support metadata in `plugin.json`.
 
-psutil for Python 2.7 https://pypi.python.org/pypi?:action=display&name=psutil#downloads
+Folder layout:
 
-Then for any emulator other then VBA you will need to go to the "Launchers" folder and put the appropriate .bat file into the "game" folder then you will need to edit the .bat file so that the paths point to the correct files on your machine. For VBA the setup is exactly the same as you would do for sunshinekitty's bot just move the rom into the "game" folder.
+```
+plugins/my_plugin/
+  plugin.json
+  plugin.py
+```
 
-Configuring
-Please configure your emulator so that when the command is typed in chat the correct key on the emulator will be pressed.
+Example `plugin.json`:
 
-For example; When a user types "up" or "u" in chat the bot will press "i" the emulator needs to know that "i" is the key for "D-Pad Up"
+```json
+{
+  "id": "yourname.my_plugin",
+  "name": "My Plugin",
+  "version": "1.0.0",
+  "entry": "plugin.py"
+}
+```
 
-DPad Up: Key Pressed = i Chat Commands: 'up', 'u'
+Example `plugin.py`:
 
-DPad Right: Key Pressed = l Chat Commands: 'right', 'r'
+```python
+from scripts.plugin_system import PluginBase
 
-DPad Down: Key Pressed = k Chat Commands: 'down', 'd'
 
-DPad Left: Key Pressed = j Chat Commands: 'left', 'l'
+class Plugin(PluginBase):
+    plugin_id = "yourname.my_plugin"
+    name = "My Plugin"
+    version = "1.0.0"
 
-X: Key Pressed = z Chat Commands: 'x', 'cross'
+    def on_load(self, api):
+        print("[MyPlugin] Loaded via manifest")
+```
 
-A: Key Pressed = a Chat Commands: 'a'
+## Plugin Lifecycle
 
-O or B: Key Pressed = x Chat Commands: 'b', 'o', 'circle'
+Your `Plugin` class can implement:
 
-Square or Z: Key Pressed = s Chat Commands: 's', 'square', 'z'
+- `on_load(self, api)`
+- `on_unload(self, api)`
 
-Triangle or Y: Key Pressed = d Chat Commands: 't', 'triangle', 'y'
+Both are optional.
 
-L1 or Lb: Key Pressed = q Chat Commands: 'l1', 'lb'
+## Events
 
-L2: Key Pressed = w Chat Commands: 'l2'
+Subscribe with:
 
-L3: Key Pressed = n Chat Commands: 'l3'
+`api.subscribe("event_name", handler)`
 
-R1 or Rb: Key Pressed = e Chat Commands: 'r1', 'rb'
+Emit with:
 
-R2: Key Pressed = r Chat Commands: 'r2'
+`api.emit("event_name", **payload)`
 
-R3: Key Pressed = m Chat Commands: 'r3'
+### Event List
 
-Start: Key Pressed = v Chat Commands: 'start' Select: Key Pressed = c Chat Commands: 'select'
+#### `app_started`
 
-Left Stick Up: Key Pressed = t Chat Commands: 'lsup', 'lsu', 'lup', 'lu', 'su', 'stickup'
+- Payload keys:
+  - `app`
 
-Left Stick Right: Key Pressed = h Chat Commands: 'lsright', 'lsr', 'lright', 'lr', 'sr', 'stickright'
+#### `screen_manager_ready`
 
-Left Stick Down: Key Pressed = g Chat Commands: 'lsdown', 'lsd', 'ldown', 'ld', 'sd', 'stickdown'
+- Payload keys:
+  - `screen_manager`
 
-Left Stick Left: Key Pressed = f Chat Commands: 'lsleft', 'lsl', 'lleft', 'll', 'sl', 'stickleft'
+#### `session_started`
 
-Right Stick Up or C Up: Key Pressed = 7 Chat Commands: 'rsup', 'rsu', 'rup', 'ru', 'cup', 'cu'
+- Payload keys:
+  - `commands_manager`
+  - `profile`
+  - `screen`
 
-Right Stick Right or C Right: Key Pressed = u Chat Commands: 'rsright', 'rsr', 'rright', 'rr' 'cright', 'cr'
+#### `session_reset`
 
-Right Stick Down or C Down: Key Pressed = y Chat Commands: 'rsdown', 'rsd', 'rdown', 'rd' 'cdown', 'cd'
+- Payload keys:
+  - `commands_manager`
+  - `profile`
+  - `screen`
 
-Right Stick Left or C Left: Key Pressed = 6 Chat Commands: 'rsleft', 'rsl', 'rleft', 'rl' 'cleft', 'cl'
+#### `app_stopping`
 
-Other Commands: Chat Commands:
+- Payload keys:
+  - `app`
 
-    '!pausingon', '!pon', #Turns pausing on between key presses
+#### `plugin_loaded`
 
-    '!pausingoff', '!poff', #Turns pausing off between key presses
+- Payload keys:
+  - `plugin_id`
+  - `info`
 
-    Anarchy Only Commands:
+#### `plugin_unloaded`
 
-        '!smoothon', '!son', #Turns Smooth Movement on (i.e. Instead of pressing a button multiple times the bot will hold the button down.)
+- Payload keys:
+  - `plugin_id`
 
-        '!smoothoff', '!soff', #Turns Smooth Movement off (i.e. Instead of holding a button down the bot will press the button multiple times.)
+#### `plugin_error`
 
-        '!autosmoothon', '!ason', #Auto smoothing will smooth or unsmooth a button automatically based on the "auto_smooth_settings" config file.
+- Payload keys:
+  - `plugin_id`
+  - `error`
 
-        '!autosmoothoff', '!asoff', #Turns auto smoothing off.
+## PluginAPI Reference
 
-        '!hold <button>', '!h <button>' #Holds a button until the "release" command is pressed.
+The `api` object passed into `on_load/on_unload` is a `PluginAPI`.
 
-        '!release <button>', '!r <button>', #Releases a button if it is currently being held down.
+### Properties
 
-        '!r all', #Releases all buttons currently being held down.
-More Configuring
-You are now ready to start the bot. Now it will ask you a bunch of questions to help generate a settings file. The answers to those questions are outside the scope of this readme however knowing how to setup sunshinekitty's bot will help a LOT with knowing how to configure my bot as my bot uses sunshinekitty's code as a base.
+- `api.app_root`
+- `api.screen_manager` (available after `screen_manager_ready`)
 
-Don't worry all of these settings can be changed later in the "settings.txt" file and as a bonus the "BUTTON_DELAY" setting can even be changed while the bot is running for on the fly fine tuning. (This is the only setting that can be adjusted without restarting the emulator)
+### Methods
 
-After the bot is properly setup and configured; please make sure that the emulator is the active window. Especially when using the pcsx2 emulator.
+- `api.subscribe(event: str, handler: Callable[..., None])`
+- `api.emit(event: str, **payload)`
+- `api.get_configs_root() -> str`
+- `api.get_profile_dir(profile: str) -> str`
+
+### Per-plugin Config
+
+Each plugin can store config at:
+
+- `configs/plugins/<plugin_id>.json`
+
+Helpers:
+
+- `api.load_plugin_config(default: dict = None) -> dict`
+- `api.save_plugin_config(data: dict) -> None`
+
+Example:
+
+```python
+def on_load(self, api):
+    cfg = api.load_plugin_config(default={"launch_count": 0})
+    cfg["launch_count"] = int(cfg.get("launch_count", 0)) + 1
+    api.save_plugin_config(cfg)
+```
+
+## Enable / Disable Plugins
+
+Plugin enable state is persisted to:
+
+- `configs/plugins/plugins_state.json`
+
+UI:
+
+- **Settings -> Plugins** uses an on/off **toggle switch**.
+
+Important:
+
+- Enabling/disabling currently **requires a restart** to apply.
+
+## Error Handling & Debugging
+
+- Plugin load errors are captured and stored on the plugin info (`PluginInfo.error`).
+- In the UI (Settings -> Plugins), plugins with errors display `[ERROR]`.
+- Use the **Details** button to surface the last line of the error in the status label.
+
+## Best Practices
+
+- Keep `plugin_id` globally unique (reverse-domain style is recommended).
+- Prefer manifest plugins for distributable plugins.
+- Avoid blocking work in event handlers (use threads if needed).
